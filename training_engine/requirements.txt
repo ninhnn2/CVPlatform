@@ -1,0 +1,16 @@
+# Training engine: usable on its own, without the web backend.
+torch>=2.4
+torchvision>=0.19
+numpy
+pydantic>=2.6
+opencv-python-headless
+albumentations>=1.4
+scikit-learn
+tensorboard
+onnx
+onnxruntime
+onnxscript
+pillow
+# Object detection (training_engine/trainers/detection.py wraps Ultralytics; AGPL-3.0).
+# YOLO26 needs a recent release. Classification works without it.
+ultralytics>=8.4

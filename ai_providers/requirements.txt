@@ -1,0 +1,8 @@
+# Model providers for automatic labelling. A provider whose package is missing is shown as
+# "not available" in the UI; the rest keep working.
+torch>=2.4
+torchvision>=0.19        # Faster R-CNN
+pillow
+numpy
+ultralytics>=8.4         # YOLO11, YOLO26, RT-DETR, detectors trained here (AGPL-3.0)
+transformers>=4.50       # Grounding DINO, OWL-ViT / OWLv2 (Apache-2.0)

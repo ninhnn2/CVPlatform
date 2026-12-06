@@ -1,0 +1,84 @@
+# Full stack: PostgreSQL + Redis + MLflow + API server + GPU Celery worker.
+#
+#   docker compose up -d --build        ->  http://localhost:8080   (MLflow: http://localhost:5000)
+#
+# The platform has no login, so ports are published on 127.0.0.1 only. Set BIND_ADDR=0.0.0.0
+# in .env to expose it on a network you trust.
+# CPU-only host: delete the two `deploy:` blocks.
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  image: cnn-training-platform:latest
+  environment: &app-env
+    DATABASE_URL: postgresql+psycopg://cnn:${POSTGRES_PASSWORD:-cnn}@postgres:5432/cnn_platform
+    REDIS_URL: redis://redis:6379/0
+    JOB_LAUNCHER: celery
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+    MLFLOW_UI_URL: http://localhost:${MLFLOW_PORT:-5000}
+    STORAGE_DIR: /app/storage
+    IMPORT_ROOTS: /app/storage/imports,/data
+  volumes:
+    - ${STORAGE_PATH:-./storage}:/app/storage
+    - ${DATASETS_PATH:-./storage/imports}:/data:ro     # host datasets for "Import local directory" (read-only)
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cnn
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cnn}
+      POSTGRES_DB: cnn_platform
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cnn -d cnn_platform"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  mlflow:
+    <<: *app
+    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --allowed-hosts "*"
+    environment: {}
+    volumes:
+      - mlflow:/mlflow
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${MLFLOW_PORT:-5000}:5000"
+
+  backend:
+    <<: *app
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${PORT:-8080}:8000"
+    deploy:            # GPU access here is only for the monitoring gauges
+      resources:
+        reservations:
+          devices:
+            - { driver: nvidia, count: all, capabilities: [gpu] }
+
+  worker:
+    <<: *app
+    command: celery -A workers.celery_app worker --concurrency 1 --loglevel info
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    shm_size: 2gb      # DataLoader workers pass batches through /dev/shm
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - { driver: nvidia, count: all, capabilities: [gpu] }
+
+volumes:
+  pgdata:
+  mlflow:

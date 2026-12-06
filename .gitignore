@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+storage/*
+!storage/.gitkeep
+frontend/node_modules/
+frontend/dist/
+storage-docker/

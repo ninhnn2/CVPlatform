@@ -1,0 +1,15 @@
+# Web backend + job workers (the training engine has its own file).
+fastapi>=0.110
+uvicorn[standard]
+pydantic>=2.6
+pydantic-settings
+sqlalchemy>=2.0
+psycopg[binary]>=3.1
+redis>=5
+celery>=5.3
+python-multipart
+psutil
+nvidia-ml-py
+mlflow>=2.12
+pytest
+httpx

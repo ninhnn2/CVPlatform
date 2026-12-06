@@ -1,0 +1,9 @@
+.venv
+storage
+frontend/node_modules
+frontend/dist
+**/__pycache__
+.pytest_cache
+.env
+tests
+storage-docker
