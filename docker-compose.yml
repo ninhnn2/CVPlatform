@@ -5,11 +5,18 @@
 # The platform has no login, so ports are published on 127.0.0.1 only. Set BIND_ADDR=0.0.0.0
 # in .env to expose it on a network you trust.
 # CPU-only host: delete the two `deploy:` blocks.
+# Every service has `restart: unless-stopped`: the stack comes back after a reboot, and stays
+# down after `docker compose stop` / `down`.
 
 x-app: &app
+  restart: unless-stopped
   build:
     context: .
     dockerfile: docker/Dockerfile
+    args:
+      # PyTorch wheel index; empty = PyPI default (CUDA 13, needs NVIDIA driver >= 580).
+      # Older driver, e.g. 535: TORCH_INDEX=https://download.pytorch.org/whl/cu126 in .env
+      TORCH_INDEX: ${TORCH_INDEX:-}
   image: cnn-training-platform:latest
   environment: &app-env
     DATABASE_URL: postgresql+psycopg://cnn:${POSTGRES_PASSWORD:-cnn}@postgres:5432/cnn_platform
@@ -26,6 +33,7 @@ x-app: &app
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: cnn
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cnn}
@@ -39,6 +47,7 @@ services:
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -46,8 +55,11 @@ services:
 
   mlflow:
     <<: *app
-    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --allowed-hosts "*"
-    environment: {}
+    # One web process, and no MLflow 3 job runner (GenAI scorers / prompt optimisation, which
+    # the platform does not use): ~2.8 GB of RAM in 16 processes otherwise, even when idle.
+    command: mlflow server --host 0.0.0.0 --port 5000 --workers 1 --backend-store-uri sqlite:////mlflow/mlflow.db --allowed-hosts "*"
+    environment:
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
     volumes:
       - mlflow:/mlflow
     ports:

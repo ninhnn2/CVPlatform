@@ -9,7 +9,9 @@ RUN npm run build
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PYTHONPATH=/app TORCH_HOME=/app/storage/cache/torch
 # libgl1: Ultralytics depends on the non-headless OpenCV wheel, which links against libGL.
-RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 libgl1 && rm -rf /var/lib/apt/lists/*
+# apt over HTTPS: some networks block plain-HTTP Debian mirrors (403 / connection reset).
+RUN sed -i 's,http://deb.debian.org,https://deb.debian.org,g' /etc/apt/sources.list.d/debian.sources \
+ && apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 libgl1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # The PyPI Linux wheels of torch bundle the CUDA runtime; the host only needs the NVIDIA
 # driver and the NVIDIA Container Toolkit. Set TORCH_INDEX to pick a specific CUDA build.

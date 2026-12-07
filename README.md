@@ -43,6 +43,7 @@ rồi trong giao diện: **Datasets → Import local directory**, **New Experime
 | [Báo cáo kiểm thử](docs/bao-cao-test.md) | Những gì đã được chạy thử và kết quả |
 | [Giới hạn và lộ trình](docs/gioi-han-va-lo-trinh.md) | Phần chưa làm, giới hạn đã biết, bước tiếp theo |
 | [Giải pháp detection](docs/giai-phap-detection.md) | Lỗi in bao bì, nón bảo hộ, lửa khói, dùng điện thoại: cách làm và dataset đã tải |
+| [Mô hình an toàn công trường](docs/mo-hinh-an-toan-cong-truong.md) | Một detector 6 lớp (người, lửa, khói, điện thoại, có / không nón): gán nhãn chéo, kết quả, cách dùng |
 
 ## Tính năng
 
@@ -80,7 +81,7 @@ rồi trong giao diện: **Datasets → Import local directory**, **New Experime
 ## Cấu trúc
 
 ```
-cnn-training-platform/
+CVPlatform/
 ├── training_engine/     Engine PyTorch dùng lại được (không phụ thuộc backend)
 │   ├── trainers/  models/  datasets/  losses/  optimizers/  metrics/
 │   ├── callbacks/  exporters/  inference.py  stats.py  registry.py  config.py  cli.py

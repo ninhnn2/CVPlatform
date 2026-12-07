@@ -21,7 +21,8 @@ Có hai cách chạy, dùng chung một mã nguồn:
 ## 2. Chạy trực tiếp
 
 ```bash
-cd cnn-training-platform
+git clone https://github.com/ninhnn2/CVPlatform.git
+cd CVPlatform
 make install          # tạo ./.venv, cài PyTorch + phụ thuộc, build giao diện (10–15 phút lần đầu)
 cp .env.example .env  # tùy chọn; sửa IMPORT_ROOTS cho thư mục dataset của bạn
 make run              # http://localhost:8000
@@ -67,7 +68,7 @@ Máy chủ chỉ nghe trên `127.0.0.1`. Nền tảng **không có đăng nhập
 ## 3. Docker Compose
 
 ```bash
-cd cnn-training-platform
+cd CVPlatform
 docker compose up -d --build      # lần đầu build image ~10 phút (tải PyTorch)
 docker compose ps
 ```
@@ -87,6 +88,15 @@ Các dịch vụ:
 
 `backend`, `worker`, `mlflow` dùng chung một image (`docker/Dockerfile`).
 
+Mọi dịch vụ có `restart: unless-stopped`: khởi động lại máy thì stack tự chạy lại (miễn là
+dịch vụ Docker bật cùng máy: `systemctl is-enabled docker`). Đã `docker compose stop` hoặc
+`down` thì giữ nguyên trạng thái dừng.
+
+MLflow chạy một tiến trình web và tắt bộ chạy job của MLflow 3
+(`MLFLOW_SERVER_ENABLE_JOB_EXECUTION=false`), vì nền tảng chỉ ghi tham số, metric và
+artifact. Mặc định của MLflow (4 tiến trình web cùng 8 tiến trình job) chiếm khoảng 2.8 GB
+RAM ngay cả khi không làm gì; cấu hình này còn khoảng 0.5 GB.
+
 Tùy biến bằng biến môi trường hoặc file `.env` cạnh `docker-compose.yml`:
 
 | Biến | Mặc định | Ý nghĩa |
@@ -97,6 +107,10 @@ Tùy biến bằng biến môi trường hoặc file `.env` cạnh `docker-compo
 | `STORAGE_PATH` | `./storage` | Thư mục máy chủ chứa dataset, checkpoint, artifact |
 | `DATASETS_PATH` | `./storage/imports` | Thư mục dataset của máy chủ, gắn **chỉ đọc** vào `/data` trong container |
 | `POSTGRES_PASSWORD` | `cnn` | Mật khẩu PostgreSQL |
+| `TORCH_INDEX` | (trống = PyPI) | Nguồn PyTorch khi build image. PyPI cho bản CUDA 13, cần driver NVIDIA ≥ 580. Driver cũ hơn (vd 535): `TORCH_INDEX=https://download.pytorch.org/whl/cu126` rồi `docker compose build` |
+
+Kiểm tra driver: `nvidia-smi` (góc trên bên phải ghi "CUDA Version" tối đa driver hỗ trợ).
+Image tải gói Debian qua HTTPS, vì có mạng chặn HTTP thường tới `deb.debian.org`.
 
 Ví dụ dùng dataset ở `/mnt/data/datasets`:
 
