@@ -8,7 +8,8 @@ ONNX Runtime 1.32.0, MLflow 3.18.0.
 
 | Hạng mục | Kết quả |
 |---|---|
-| Test tự động (`make test`) | **107 / 107 đạt**, 192 giây (đợt hai, 2026-12-06; 80 test của đợt đầu vẫn đạt) |
+| Test tự động (`make test`) | **109 / 109 đạt**, 131 giây trong Docker (đợt ba, 2026-12-08). Đợt hai: 107 / 107, 192 giây |
+| Model Debugger trên dữ liệu có đáp án biết trước | 3 / 5 job được đọc đúng hoàn toàn. Hai điểm yếu tìm thấy đã sửa (mục 8) |
 | Gán nhãn tự động → duyệt → xuất → huấn luyện detection, trên giao diện | Đạt (mục 7) |
 | Huấn luyện thật trên GPU qua API (chạy trực tiếp) | Đạt |
 | Kiểm thử giao diện bằng trình duyệt (Chromium headless) | Đạt, không lỗi console |
@@ -220,3 +221,72 @@ Chạy trên server thật ở `127.0.0.1:8000`, theo đúng tiêu chí nghiệm
 - Detection ghi thừa một bản ghi epoch sau lượt đánh giá cuối của Ultralytics; YOLO26 trả
   loss dạng từ điển làm job lỗi; khung OWL-ViT lệch do kích thước ảnh không vuông.
 - Debugger gửi ảnh của model cũ cho model mới ngay sau khi đổi model (một phản hồi 422).
+
+## 8. Đợt ba: Model Debugger trên dữ liệu có đáp án (2026-12-07)
+
+Máy: laptop RTX 4060 8 GB, driver 535, chạy bằng Docker Compose (PyTorch bản cu126).
+Dữ liệu và cách dựng ở [gan-nhan-va-debug.md](gan-nhan-va-debug.md) mục 6.6. Mỗi bộ được
+dựng để Debugger *phải* thấy một điều cụ thể.
+
+### Năm job ResNet18
+
+| Job | Kết quả huấn luyện | Debugger phải báo | Debugger báo |
+|---|---|---|---|
+| `imagenette` (pretrained, 6 epoch) | val 96.2% | không có cảnh báo | chỉ "chưa hội tụ" (mức info). Đúng |
+| `imagenette-noisy50` (20 epoch) | train 100%. Val tốt nhất 65.6% ở epoch 1, cuối cùng 56.8% | overfitting | overfitting: val loss 1.446 ở epoch 1, 1.724 ở epoch 20. Đúng |
+| `imagenette` với SGD lr 1.0, không pretrained | train 12.5%, val 15.2% | không học được | gần mức đoán mò, gradient đột biến (47.3 so với 0.156 thường gặp). Đúng |
+| `hardhat-crops` 6 : 1 (128 px) | val 99.3% | mất cân bằng | mất cân bằng 4 105 : 685. Đúng, nhưng kèm một cảnh báo overfitting **nhầm** (xem dưới) |
+| `imagenette-shortcut` (5 epoch) | val sạch 89.6% | ảnh bẫy bị đoán là `garbage_truck`; Grad-CAM sáng ở ô tím | phần đầu đúng; Grad-CAM mặc định **không** thấy ô |
+
+Model shortcut đã học "ô tím = xe rác" thật:
+
+- Trên val sạch, nó chỉ nhận ra 52 / 194 xe rác (26.8%), và không ảnh lớp khác nào bị đoán
+  là xe rác.
+- Trên tập test, 863 / 1 771 ảnh lớp khác có đóng ô tím (48.7%) bị đoán là xe rác.
+- Model đối chứng huấn luyện trên Imagenette sạch chỉ đoán 3 / 150 ảnh bẫy là xe rác,
+  model shortcut đoán 70 / 150.
+
+### Grad-CAM trên 120 ảnh bẫy, giải thích lớp `garbage_truck`
+
+Ô tím chiếm 1.7% diện tích ảnh. Mỗi ô của bảng ghi hai số: phần nhiệt nằm trong ô tím, và
+số ảnh có điểm nóng nhất nằm trong ô tím.
+
+| Cách xem | Model shortcut | Model đối chứng |
+|---|---|---|
+| Grad-CAM, conv cuối `layer4.1.conv2` (5×5, mặc định) | 5.9%, 0 ảnh | 2.1%, 4 ảnh |
+| Grad-CAM, đầu ra khối cuối `layer4.1.relu` (5×5) | 6.8%, 3 ảnh | 0.8%, 1 ảnh |
+| Grad-CAM++, `layer4.1.relu` (5×5) | 5.0%, 0 ảnh | 1.2%, 0 ảnh |
+| Grad-CAM, `layer3.1.relu` (10×10) | **21.4%, 83 ảnh** | 2.6%, 9 ảnh |
+| Saliency | 5.6%, 54 ảnh | 0.7%, 0 ảnh |
+
+Với model shortcut, mọi cách xem đều cho nhiệt trong ô tím cao hơn model đối chứng. Nhưng
+lưới 5×5 chỉ dịch nhiệt về phía góc, không khoanh được ô. Như vậy nguyên nhân là độ phân
+giải, không phải việc chọn conv trong nhánh residual thay vì đầu ra của khối. Nếu để lớp
+cần giải thích ở mặc định (lớp được dự đoán), ảnh bẫy được đoán đúng cho bản đồ nằm trên
+vật thể thật, tức là cũng không lộ ra shortcut.
+
+Ngoài ra, khi so cách xử lý ảnh của Debugger cho mạng ImageNet trong Model Zoo: trên 200
+ảnh val Imagenette, đầu ra 1 000 lớp của ResNet18 đạt 62.5% với cách Debugger co ảnh về
+160 px, và 65.0% với cách chuẩn của torchvision (256 rồi cắt giữa 224). Chênh lệch này
+nằm trong dao động thống kê, không phải lỗi.
+
+### Lỗi tìm thấy và đã sửa
+
+- **Cảnh báo overfitting và dao động nhầm khi loss gần 0.** Hai quy tắc chỉ xét mức tăng
+  tương đối (8% và 20%). Ở job `hardhat-crops`, val loss đi từ 0.018 lên 0.022 trong khi
+  accuracy đứng yên quanh 99.3%, vậy mà vẫn bị báo overfitting. Nay quy tắc đòi thêm mức
+  tăng tuyệt đối trên 0.02. Cùng đường cong đó nhân lên 20 lần thì vẫn bị báo, và mọi kết
+  luận khác của 7 job trên máy không đổi.
+- **Grad-CAM mặc định quá thô để thấy dấu hiệu nhỏ.** Nay khi lưới từ 7×7 trở xuống,
+  Debugger ghi mỗi ô phủ bao nhiêu điểm ảnh, đề xuất tầng sâu nhất có lưới mịn gấp đôi
+  (`layer3.1.relu` cho ResNet), và giao diện có nút chuyển sang tầng đó. Giao diện cũng
+  nhắc đặt **Explain class** là lớp nghi ngờ. Tầng mặc định giữ nguyên.
+- Lỗi thiết kế dữ liệu của chính đợt thử: tỉ lệ 5 : 1 sau khi nền tảng bỏ ảnh trùng còn
+  4.994, dưới ngưỡng 5 của quy tắc mất cân bằng, nên đã dựng lại với 6 : 1.
+
+Thêm 2 test vào `tests/test_debugger.py`, nay có 15 test:
+
+- Đường cong thật của job `hardhat-crops` không bị báo overfitting hay dao động, còn bản
+  nhân lên 20 lần thì có.
+- SimpleCNN ở 48 px có lưới 6×6; Debugger đề xuất `features.10` (12×12), và ở tầng đó không
+  còn gợi ý.

@@ -52,6 +52,15 @@ def test_diagnose_other_signatures():
     assert debugger.diagnose(_hist([1.0], [1.0]), {})["findings"] == []          # one epoch: nothing can be said
 
 
+def test_diagnose_ignores_loss_wiggles_near_zero():
+    # A real run (ResNet18, 99.3 % validation accuracy): +25 % validation loss, but 0.004 nats per image.
+    tl = [0.1306, 0.035, 0.0174, 0.0143, 0.0065, 0.0053, 0.0029, 0.0014]
+    vl = [0.0537, 0.0264, 0.0238, 0.0177, 0.034, 0.0293, 0.0223, 0.0221]
+    assert not {"overfitting", "unstable"} & _ids(_hist(tl, vl))
+    assert "overfitting" in _ids(_hist([t * 20 for t in tl], [v * 20 for v in vl]))   # same shape, real size
+    assert "unstable" not in _ids(_hist([.1, .09, .08, .07, .06, .05], [.02, .03, .02, .031, .02, .03]))
+
+
 # ---- engine-level: maps and gradients on a known network --------------------------------------
 
 def _loaded():
@@ -88,6 +97,16 @@ def test_explain_methods(method):
         debugger.explain(lm, _png(), method, None, 7)                 # no such class
     with pytest.raises(ValueError):
         debugger.explain(lm, b"not an image", method, None, 0)
+
+
+def test_explain_flags_a_coarse_map_and_names_a_finer_layer():
+    lm = _loaded()                                                    # SimpleCNN at 48 px: last conv is 6x6
+    out = debugger.explain(lm, _png(), "gradcam")
+    assert out["heatmap_shape"] == [6, 6] and "8×8 pixels" in out["resolution_hint"]
+    assert out["finer_layer"] == "features.10"                        # ReLU of the 12x12 stage, the deepest that fine
+    finer = debugger.explain(lm, _png(), "gradcam", out["finer_layer"])
+    assert finer["heatmap_shape"] == [12, 12] and finer["resolution_hint"] is None and finer["finer_layer"] is None
+    assert debugger.explain(lm, _png(), "saliency")["resolution_hint"] is None
 
 
 def test_gradient_report_matches_autograd_and_finds_a_dead_layer():

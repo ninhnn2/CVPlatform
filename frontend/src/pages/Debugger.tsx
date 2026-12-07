@@ -267,6 +267,7 @@ function Explain({ source, table, image, setImage }: { source: string; table: La
           <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
             Grad-CAM weights a layer's feature maps by how much each one raises the class score; the last convolution gives the most class-specific (and coarsest) map,
             earlier layers give sharper but less specific ones. Saliency is the gradient of the class score with respect to each input pixel.
+            To check whether the model relies on a cue, set Explain class to the class you suspect: on a correctly classified image the predicted class shows evidence for the right answer.
           </Typography>
         </Panel>
       </Cols>
@@ -284,6 +285,13 @@ function Explain({ source, table, image, setImage }: { source: string; table: La
             <Predictions preds={res.predictions} />
           </Panel>
         </Cols>
+      )}
+      {res?.resolution_hint && (
+        <Alert severity="warning" sx={{ py: 0 }}
+          action={res.finer_layer && res.finer_layer !== layer && method !== "saliency"
+            ? <Button size="small" color="inherit" sx={{ whiteSpace: "nowrap" }} onClick={() => setLayer(res.finer_layer)}>Use {res.finer_layer}</Button> : undefined}>
+          {res.resolution_hint}
+        </Alert>
       )}
       {res && <Alert severity="info" sx={{ py: 0 }}>{res.note}</Alert>}
     </Box>

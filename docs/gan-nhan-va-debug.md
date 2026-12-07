@@ -317,6 +317,24 @@ rồi cho **lớp đúng**. Nếu vùng nóng nằm trên nền, chữ in, viề
 model đang dựa vào dấu hiệu không liên quan, thường do dữ liệu (mỗi lớp chụp ở một nền
 riêng).
 
+Để kiểm tra model có dựa vào một dấu hiệu cụ thể không (logo, watermark, dấu ở góc ảnh),
+đặt **Explain class** là **lớp bạn nghi ngờ**, không để mặc định. Với ảnh model đoán đúng,
+bản đồ của lớp được dự đoán chỉ cho thấy bằng chứng của đáp án đúng.
+
+**Độ phân giải của bản đồ.** Grad-CAM ở conv cuối có ít ô. ResNet18 ở 160 px chỉ có 5×5 ô,
+mỗi ô phủ 32×32 điểm ảnh. Bản đồ cỡ đó cho biết *vùng nào* quan trọng nhưng không khoanh
+được dấu hiệu nhỏ hơn một ô. Khi lưới từ 7×7 trở xuống, Debugger ghi rõ mỗi ô phủ bao
+nhiêu điểm ảnh và đề xuất tầng sâu nhất có lưới mịn gấp đôi. Với ResNet đó là
+`layer3.1.relu`, đầu ra khối cuối của `layer3`. Bấm **Use …** để chuyển sang tầng ấy, hoặc
+dùng saliency. Tầng sớm hơn cho bản đồ mịn hơn nhưng kém đặc trưng lớp hơn, nên nên so cả
+hai. Đây là kết quả đo được, xem [bao-cao-test.md](bao-cao-test.md) mục 8:
+
+| Model có shortcut, 120 ảnh bẫy | Số ảnh có đỉnh nhiệt nằm trên dấu hiệu |
+|---|---|
+| Conv cuối, 5×5 | 0 |
+| `layer3.1.relu`, 10×10 | 83 |
+| Saliency | 54 |
+
 Bản đồ nhiệt cho thấy điểm số của lớp nhạy với vùng nào **trên ảnh này**. Nó là bằng chứng
 về hành vi của model, không chứng minh model đã học khái niệm gì.
 
@@ -350,9 +368,52 @@ bước nên thử. Cũng có nút **Diagnose** ở trang chi tiết job.
 **không xác lập nguyên nhân**. Ví dụ "khoảng cách train–val lớn" có thể là overfitting,
 cũng có thể là tập val khác nguồn với tập train.
 
+Quy tắc overfitting (validation loss cao hơn mức thấp nhất 8%) và quy tắc dao động (tăng
+hơn 20% giữa hai epoch) còn đòi mức tăng tuyệt đối trên 0.02. Khi loss gần 0, mức tăng
+tương đối không có ý nghĩa. Ví dụ, loss 0.018 → 0.022 (+22%) trên 900 ảnh val chỉ ứng với
+một hai ảnh bị đoán sai một cách tự tin.
+
 Job phân loại huấn luyện từ bản này trở đi ghi thêm chuẩn gradient trung bình và lớn nhất
 mỗi epoch (đồ thị ở trang job). Với FP16, những bước bị GradScaler bỏ qua do tràn số được
 đếm riêng thay vì tính vào chuẩn.
+
+### 6.6 Dữ liệu có đáp án để thử Debugger
+
+[`scripts/make_debugger_datasets.py`](../scripts/make_debugger_datasets.py) dựng các bộ
+dữ liệu phân loại mà ta biết trước Debugger *phải* thấy gì. Nếu Debugger không thấy, hoặc
+model không học như dự định, hoặc Debugger sai. Ảnh không đổi được hard-link từ nguồn nên
+gần như không tốn chỗ.
+
+| Bộ | Dựng thế nào | Debugger phải thấy |
+|---|---|---|
+| `imagenette` | 10 lớp dễ của ImageNet, giữ nguyên | không có cảnh báo (mốc so sánh) |
+| `imagenette-noisy50` | 50% nhãn train sai (nhãn nhiễu chính thức của Imagenette), val sạch | overfitting |
+| `imagenette-shortcut` | ô vuông tím (15% cạnh ngắn) ở góc dưới phải của **mọi ảnh train** lớp `garbage_truck`. Tập test đóng ô này lên **ảnh các lớp khác** (ảnh bẫy). Tập val sạch | ảnh bẫy bị đoán là `garbage_truck`, và Grad-CAM của lớp đó sáng ở ô tím |
+| `hardhat-crops` | ảnh cắt đầu người có / không đội nón từ Hard Hat Workers, tỉ lệ 6 : 1 | mất cân bằng lớp |
+
+Có thêm một job thứ năm: dùng `imagenette` với SGD lr = 1.0 và không có trọng số
+pretrained. Debugger phải báo "không học được" và gradient đột biến.
+
+```bash
+mkdir -p storage/downloads/imagenette && cd storage/downloads/imagenette
+curl -LO https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-160.tgz && tar xzf imagenette2-160.tgz
+cd ../../..
+docker compose run --rm --no-deps -v ./scripts:/app/scripts:ro worker \
+  python scripts/make_debugger_datasets.py \
+  --imagenette storage/downloads/imagenette/imagenette2-160 \
+  --hardhat storage/imports/detection/hardhat-yolo \
+  --out storage/imports/classification
+```
+
+`--hardhat` trỏ tới dataset `hardhat-yolo`, xem
+[giai-phap-detection.md](giai-phap-detection.md). Bỏ tham số này thì script chỉ dựng ba bộ
+Imagenette. Sau đó vào **Datasets → Import** từng thư mục `/app/storage/imports/classification/<bộ>`.
+Huấn luyện ResNet18 pretrained với AdamW, lr 3e-4, cosine; vài epoch là đủ. Riêng
+`imagenette-noisy50` dùng lr 1e-3, weight decay 0 và 20 epoch để model kịp thuộc lòng
+nhãn sai. Kết quả từng job ở [bao-cao-test.md](bao-cao-test.md) mục 8.
+
+Imagenette ([fastai/imagenette](https://github.com/fastai/imagenette)) theo giấy phép
+Apache-2.0. Ảnh của nó lấy từ ImageNet, nên chỉ dùng cho nghiên cứu phi thương mại.
 
 ---
 

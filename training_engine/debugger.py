@@ -218,6 +218,31 @@ def _overlay(shown: np.ndarray, heat: np.ndarray, alpha: float = 0.5) -> np.ndar
     return (shown * (1 - alpha) + color * alpha).astype(np.uint8)
 
 
+# Cells per side at or below which a Grad-CAM map is too coarse to locate a small cue. Measured on a
+# ResNet18 at 160 px trained with a corner square as a shortcut for one class: the 5x5 map of the last
+# layer had its peak on the square in 0 of 120 trap images, the 10x10 map of layer3 in 83.
+_COARSE_CAM_CELLS = 7
+
+
+def _coarse_map_hint(table: dict[str, Any], heat_shape: tuple[int, ...], input_hw: tuple[int, ...]) -> Optional[dict[str, Any]]:
+    """For a coarse map: how much of the input one cell covers, and the deepest layer whose map is at least twice as fine."""
+    h, w = heat_shape
+    if min(h, w) > _COARSE_CAM_CELLS:
+        return None
+    finer = [r for r in table["layers"] if r["spatial"] and len(r["output_shape"]) == 4
+             and r["output_shape"][2] >= 2 * h and r["output_shape"][3] >= 2 * w]
+    text = (f"Coarse map: each of its {h}×{w} cells covers about {input_hw[0] / h:.0f}×{input_hw[1] / w:.0f} pixels of the "
+            f"{input_hw[0]}×{input_hw[1]} input, so it shows which region matters but cannot single out anything smaller "
+            "than a cell, such as a logo, a watermark or a mark in a corner.")
+    if finer:
+        name, (fh, fw) = finer[-1]["name"], finer[-1]["output_shape"][2:]
+        text += f" For small cues, try the {fh}×{fw} map of {name}, or saliency."
+    else:
+        name = None
+        text += " For small cues, try saliency."
+    return {"resolution_hint": text, "finer_layer": name}
+
+
 def explain(lm: LoadedModel, image_bytes: bytes, method: str = "gradcam", layer: Optional[str] = None,
             target: Optional[int] = None) -> dict[str, Any]:
     """Grad-CAM, Grad-CAM++ or a vanilla saliency map for one image and one class (default: the predicted class)."""
@@ -237,9 +262,10 @@ def explain(lm: LoadedModel, image_bytes: bytes, method: str = "gradcam", layer:
             cls = int(logits.argmax(1)) if target is None else target
             logits[0, cls].backward()
             heat = x.grad[0].abs().max(0).values.numpy()
-            used = "input"
+            used, hint = "input", None
         else:
-            used = layer or layer_table(lm)["default_cam_layer"]
+            table = None if layer else layer_table(lm)
+            used = layer or table["default_cam_layer"]
             if used is None:
                 raise ValueError("the model has no convolution layer for Grad-CAM")
             store: dict[str, torch.Tensor] = {}
@@ -267,6 +293,7 @@ def explain(lm: LoadedModel, image_bytes: bytes, method: str = "gradcam", layer:
                 alpha = g2 / torch.where(denom != 0, denom, torch.ones_like(denom))
                 w = (alpha * F.relu(g)).sum((1, 2))
             heat = F.relu((w.view(-1, 1, 1) * a).sum(0)).numpy()
+            hint = _coarse_map_hint(table or layer_table(lm), heat.shape, shown.shape[:2])
         if not 0 <= cls < len(lm.class_names):
             raise ValueError(f"class index {cls} is outside 0..{len(lm.class_names) - 1}")
     finally:
@@ -277,7 +304,7 @@ def explain(lm: LoadedModel, image_bytes: bytes, method: str = "gradcam", layer:
             "predictions": _predictions(lm, logits.detach()), "input_image": png_data_url(shown),
             "overlay": png_data_url(_overlay(shown, heat)),
             "heatmap": png_data_url(cv2.resize(_colorize(heat, cv2.COLORMAP_JET), shown.shape[1::-1], interpolation=cv2.INTER_LINEAR)),
-            "heatmap_shape": list(heat.shape),
+            "heatmap_shape": list(heat.shape), **(hint or {"resolution_hint": None, "finer_layer": None}),
             "note": "A heat map shows where the score of the chosen class is most sensitive. It is evidence about "
                     "the model's behaviour on this image, not a proof of what it has learned."}
 
@@ -358,6 +385,13 @@ def gradient_report(lm: LoadedModel, images: torch.Tensor, targets: torch.Tensor
 
 # ---- training diagnostics ----------------------------------------------------
 
+# Smallest validation-loss rise the overfitting and instability rules count, on top of their relative
+# thresholds. Near zero a relative rise is noise: on 900 validation images a loss of 0.018 -> 0.022
+# (+22 %) is about 4 nats in total, one or two confident mistakes. Cross-entropy is in nats per sample;
+# detection losses are on a larger scale, where this floor does not matter.
+_MIN_LOSS_RISE = 0.02
+
+
 def _finding(id_: str, severity: str, title: str, evidence: str, explanation: str, steps: list[str]) -> dict[str, Any]:
     return {"id": id_, "severity": severity, "title": title, "evidence": evidence, "explanation": explanation,
             "next_steps": steps}
@@ -387,7 +421,8 @@ def diagnose(history: list[dict[str, Any]], config: dict[str, Any], class_counts
         return {"findings": out, "disclaimer": disclaimer}
 
     best_i = min(range(n), key=lambda i: vl[i])
-    if n >= 4 and best_i <= n - 3 and vl[-1] > vl[best_i] * 1.08 and tl[-1] < tl[best_i]:
+    if n >= 4 and best_i <= n - 3 and vl[-1] > vl[best_i] * 1.08 and vl[-1] - vl[best_i] > _MIN_LOSS_RISE \
+            and tl[-1] < tl[best_i]:
         gap = f"; train accuracy {ta[-1]:.1%} vs validation {vs[-1]:.1%}" if not detection and ta[-1] is not None else ""
         out.append(_finding("overfitting", "warning", "Validation loss is rising while training loss falls",
                             f"validation loss was lowest at epoch {best_i + 1} ({vl[best_i]:.4f}) and is {vl[-1]:.4f} at epoch {n}; "
@@ -419,10 +454,10 @@ def diagnose(history: list[dict[str, Any]], config: dict[str, Any], class_counts
                              "Confirm the model can overfit a tiny subset (20-50 images); if it cannot, the pipeline has a bug"]))
 
     if n >= 5:
-        jumps = sum(1 for i in range(1, n) if vl[i] > vl[i - 1] * 1.2)
+        jumps = sum(1 for i in range(1, n) if vl[i] > vl[i - 1] * 1.2 and vl[i] - vl[i - 1] > _MIN_LOSS_RISE)
         if jumps >= max(2, n // 4):
             out.append(_finding("unstable", "warning", "Validation loss jumps from epoch to epoch",
-                                f"validation loss rose by more than 20% in {jumps} of {n - 1} epoch transitions",
+                                f"validation loss rose by more than 20% (and {_MIN_LOSS_RISE}) in {jumps} of {n - 1} epoch transitions",
                                 "Noisy validation loss usually means the learning rate is high for this batch size, or the validation set is small.",
                                 ["Lower the learning rate or use a warm-up / cosine schedule", "Increase the batch size",
                                  "Check the validation set size - a few dozen images give noisy numbers by themselves"]))
