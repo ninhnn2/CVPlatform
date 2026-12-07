@@ -44,7 +44,7 @@ scripts/fetch_detection_datasets.sh                       # tải và giải né
 
 Nền tảng nhận cả 5 bộ khi import (**Datasets → Import local directory**, đường dẫn
 `…/storage/imports/detection/<tên>`): xem ảnh kèm khung, thống kê, kiểm tra hỏng và trùng.
-Nền tảng **chưa huấn luyện được detection** (xem mục "Huấn luyện").
+Huấn luyện: xem mục "Huấn luyện" ở cuối.
 
 ## 1. Chữ in và lỗi in trên bao bì
 
@@ -145,19 +145,13 @@ Bước 3 bắt được in sai nội dung và thiếu ký tự; bước 4 bắt
 
 ## Huấn luyện
 
-Nền tảng này chưa có `DetectionTrainer`. Hai cách đi tiếp:
+Nền tảng đã huấn luyện được detection (YOLO26, YOLO11 cỡ n/s/m, RT-DETR-L): import dataset,
+tạo version, chọn kiến trúc detection trong **New Experiment**. Xem
+[huong-dan-su-dung.md](huong-dan-su-dung.md).
 
-1. **Thêm huấn luyện detection vào nền tảng** (mục 2 trong lộ trình): `DetectionTrainer`
-   bọc Ultralytics, mAP50 / mAP50-95, hiển thị khung dự đoán, xuất ONNX. Sau đó cả bốn bộ
-   dữ liệu huấn luyện và theo dõi được qua giao diện như phân loại.
-2. **Huấn luyện ngay bằng dòng lệnh** (cần `pip install ultralytics`):
-   ```bash
-   yolo detect train data=storage/imports/detection/dfire_yolo/data.yaml model=yolo11s.pt imgsz=640 epochs=50 batch=16
-   yolo detect train data=storage/imports/detection/hardhat-yolo/data.yaml model=yolo11s.pt imgsz=640 epochs=50 batch=16
-   yolo detect train data=storage/imports/detection/fpi-det/data.yaml model=yolo11s.pt imgsz=960 epochs=50 batch=8
-   yolo detect train data=storage/imports/detection/expdate-yolo/data.yaml model=yolo11s.pt imgsz=960 epochs=50 batch=8
-   ```
-   Các lệnh này chưa được chạy thử trong phiên làm việc này.
+Bài toán 2, 3, 4 đã được gộp thành **một mô hình chung** (person, fire, smoke, phone, hardhat,
+no_hardhat) bằng cách gán nhãn chéo như mô tả ở trên. Cách làm, các lỗi đã gặp khi gán nhãn
+chéo và kết quả: [mo-hinh-an-toan-cong-truong.md](mo-hinh-an-toan-cong-truong.md).
 
 ## Nguồn
 
