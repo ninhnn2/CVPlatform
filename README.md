@@ -44,6 +44,10 @@ rồi trong giao diện: **Datasets → Import local directory**, **New Experime
 | [Giới hạn và lộ trình](docs/gioi-han-va-lo-trinh.md) | Phần chưa làm, giới hạn đã biết, bước tiếp theo |
 | [Giải pháp detection](docs/giai-phap-detection.md) | Lỗi in bao bì, nón bảo hộ, lửa khói, dùng điện thoại: cách làm và dataset đã tải |
 | [Mô hình an toàn công trường](docs/mo-hinh-an-toan-cong-truong.md) | Một detector 6 lớp (người, lửa, khói, điện thoại, có / không nón): gán nhãn chéo, kết quả, cách dùng |
+| [Chuẩn dataset detection](docs/chuan-dataset-detection.md) | Cấu trúc thư mục và quy định nhãn để import rồi huấn luyện; script kiểm tra và tự sửa |
+| [Phân tích để chạy thật](docs/phan-tich-production-an-toan.md) | Lỗi của mô hình an toàn công trường theo ngưỡng, kích thước vật, loại lỗi; danh sách việc còn thiếu |
+| [Nghiên cứu calib camera và khoảng cách](docs/nghien-cuu-calib-khoang-cach.md) | Cách tính khoảng cách tới người và vật từ một camera cố định, sai số dự kiến, đề xuất cho nền tảng |
+| [Chạy trên Jetson](docs/trien-khai-jetson.md) | Mô hình an toàn công trường bằng TensorRT trên Jetson Orin Nano: cách chạy, đối chiếu kết quả, tốc độ |
 
 ## Tính năng
 
