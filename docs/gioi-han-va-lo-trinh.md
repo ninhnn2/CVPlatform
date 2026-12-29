@@ -8,7 +8,7 @@
 | 2. Quản lý dataset | Xong (4 định dạng; xem giới hạn về Mosaic bên dưới) |
 | 3. Training engine – phân loại | Xong, 11 kiến trúc |
 | 4. Bảng theo dõi huấn luyện | Xong |
-| 5. Đánh giá và xuất | Xong (`.pth`, TorchScript, ONNX + kiểm tra ONNX Runtime) |
+| 5. Đánh giá và xuất | Xong (`.pth`, TorchScript, ONNX + kiểm tra ONNX Runtime, RKNN) |
 | 6. Nâng cao | Một phần: so sánh thí nghiệm, model registry, **detection (YOLO, RT-DETR)** xong; segmentation, TensorRT **chưa làm** |
 
 Đợt hai, theo bản mô tả "AI Computer Vision Training & Engineering Platform":
@@ -38,6 +38,7 @@
   Recharts và SVG.
 - **Semantic segmentation (FCN, U-Net, DeepLabV3)**: chưa có trainer, mô hình, Dice loss,
   IoU / Dice; chưa có định dạng dataset có mask.
+- **RKNN (Rockchip)**: có cho YOLOv8/YOLO11; phép kiểm tra chạy trên trình mô phỏng, chưa tự đo trên board. Xem [trien-khai-rockchip.md](trien-khai-rockchip.md).
 - **TensorRT**: chưa có. Kiến trúc bộ xuất đã để chỗ (đăng ký thêm bộ xuất nhận ONNX).
 - **Mosaic augmentation**: detection dùng mosaic mặc định của Ultralytics; không có ô
   điều chỉnh trong giao diện.
@@ -48,7 +49,7 @@
 
 ## Giới hạn của phần đã làm
 
-- **Giấy phép**: YOLO11, YOLO26, RT-DETR và mã huấn luyện detection là Ultralytics,
+- **Giấy phép**: YOLOv8, YOLO11, YOLO26, RT-DETR và mã huấn luyện detection là Ultralytics,
   AGPL-3.0. Dùng trong sản phẩm đóng mã cần giấy phép thương mại của Ultralytics. Xem
   [bảng giấy phép](gan-nhan-va-debug.md#9-giấy-phép-của-các-model).
 - **Gán nhãn một người dùng**: không có đăng nhập nên nhật ký ghi `local-user`. Hai tab

@@ -1,4 +1,4 @@
-"""Object detection on top of Ultralytics (YOLO11, YOLO26, RT-DETR): data, evaluation, inference, export.
+"""Object detection on top of Ultralytics (YOLOv8, YOLO11, YOLO26, RT-DETR): data, evaluation, inference, export.
 
 A detection checkpoint is two files side by side:
   best.pt   - the Ultralytics weights
@@ -146,7 +146,7 @@ class DetectionPredictor:
 
 def export_detection(checkpoint_path: str | Path, out_dir: Path, fmt: str, name: str, image_size: Optional[int],
                      batch_size: int, dynamic_batch: bool, opset: int, validate: bool,
-                     extra_metadata: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+                     extra_metadata: Optional[dict[str, Any]] = None, image_height: Optional[int] = None) -> dict[str, Any]:
     """pth -> the Ultralytics .pt as is; torchscript / onnx -> Ultralytics' exporter."""
     import json
 
@@ -154,7 +154,8 @@ def export_detection(checkpoint_path: str | Path, out_dir: Path, fmt: str, name:
     ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     metadata = {**ckpt["metadata"], **(extra_metadata or {})}
     size = image_size or metadata["input_size"][-1]
-    metadata["input_size"] = [3, size, size]
+    height = image_height or size
+    metadata["input_size"] = [3, height, size]
     out_dir.mkdir(parents=True, exist_ok=True)
     src = out_dir / f"{name}.pt"
     shutil.copy2(weights_path(checkpoint_path), src)
@@ -165,7 +166,7 @@ def export_detection(checkpoint_path: str | Path, out_dir: Path, fmt: str, name:
     else:
         with in_weights_dir():
             model = YOLO(str(src))
-            kw: dict[str, Any] = {"format": fmt, "imgsz": size, "batch": batch_size, "device": "cpu", "simplify": False}
+            kw: dict[str, Any] = {"format": fmt, "imgsz": (height, size), "batch": batch_size, "device": "cpu", "simplify": False}
             if fmt == "onnx":
                 kw |= {"dynamic": dynamic_batch, "opset": opset}
             path = Path(model.export(**kw))
@@ -177,7 +178,7 @@ def export_detection(checkpoint_path: str | Path, out_dir: Path, fmt: str, name:
         if validate and fmt == "onnx":
             import onnxruntime as ort
             session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
-            x = torch.rand((batch_size, 3, size, size), generator=torch.Generator().manual_seed(0))
+            x = torch.rand((batch_size, 3, height, size), generator=torch.Generator().manual_seed(0))
             out = session.run(None, {session.get_inputs()[0].name: x.numpy()})[0]
             net = YOLO(str(weights_path(checkpoint_path))).model.float().eval()
             with torch.no_grad():

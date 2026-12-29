@@ -165,13 +165,15 @@ def run_export(artifact_id: uuid.UUID) -> None:
         ckpt, options = model.checkpoint_path, dict(art.options)
         out_dir = get_settings().subdir("artifacts", str(model.id), str(art.id))
         name = f"{model.name}-v{model.version}".replace("/", "_").replace(" ", "_")
+        manifest_path = model.job.experiment.dataset_version.manifest_path
         extra = {"registered_model": model.name, "registered_version": model.version}
     try:
         import os
 
         from training_engine.exporters import ExportOptions, export_model
         os.environ.setdefault("CNN_PLATFORM_WEIGHTS", str(get_settings().subdir("weights")))
-        res = export_model(ckpt, out_dir, ExportOptions(**options), name=name, extra_metadata=extra)
+        res = export_model(ckpt, out_dir, ExportOptions(**options), name=name, extra_metadata=extra,
+                           manifest_path=manifest_path if Path(manifest_path).is_file() else None)
         if res["validation"].get("checked") and not res["validation"].get("passed"):
             raise RuntimeError(f"exported model does not reproduce PyTorch outputs: {res['validation']}")
         result = ("completed", res, None)

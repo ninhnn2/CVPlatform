@@ -2,12 +2,12 @@
 
 Nền tảng thị giác máy tính qua giao diện web: quản lý dataset, **gán nhãn tự động bằng
 model detection và duyệt lại nhãn**, cấu hình và chạy huấn luyện trên GPU, theo dõi trực
-tiếp, so sánh thí nghiệm, đánh giá, xuất mô hình (`.pth`, TorchScript, ONNX), cùng **công
+tiếp, so sánh thí nghiệm, đánh giá, xuất mô hình (`.pth`, TorchScript, ONNX, RKNN cho NPU Rockchip), cùng **công
 cụ debug mô hình** và **phòng học CNN** cho kỹ sư.
 
 Bản hiện tại huấn luyện **phân loại ảnh** (11 kiến trúc: LeNet, Custom CNN, AlexNet, VGG16,
 ResNet18/34/50, MobileNetV2, MobileNetV3-Small/Large, EfficientNet-B0) và **object
-detection** (YOLO26 n/s/m, YOLO11 n/s/m, RT-DETR-L qua Ultralytics). Segmentation, TensorRT
+detection** (YOLO26, YOLO11, YOLOv8 n/s/m, RT-DETR-L qua Ultralytics). Segmentation, TensorRT
 và một số phần khác chưa có — xem [giới hạn và lộ trình](docs/gioi-han-va-lo-trinh.md).
 
 ## Chạy nhanh
@@ -47,6 +47,7 @@ rồi trong giao diện: **Datasets → Import local directory**, **New Experime
 | [Chuẩn dataset detection](docs/chuan-dataset-detection.md) | Cấu trúc thư mục và quy định nhãn để import rồi huấn luyện; script kiểm tra và tự sửa |
 | [Phân tích để chạy thật](docs/phan-tich-production-an-toan.md) | Lỗi của mô hình an toàn công trường theo ngưỡng, kích thước vật, loại lỗi; danh sách việc còn thiếu |
 | [Nghiên cứu calib camera và khoảng cách](docs/nghien-cuu-calib-khoang-cach.md) | Cách tính khoảng cách tới người và vật từ một camera cố định, sai số dự kiến, đề xuất cho nền tảng |
+| [Chạy trên Rockchip](docs/trien-khai-rockchip.md) | Huấn luyện YOLOv8n và xuất `.rknn` cho RV1106/RK35xx: chuẩn bị, tham số, giải mã, giới hạn của trình mô phỏng |
 | [Chạy trên Jetson](docs/trien-khai-jetson.md) | Mô hình an toàn công trường bằng TensorRT trên Jetson Orin Nano: cách chạy, đối chiếu kết quả, tốc độ |
 
 ## Tính năng
@@ -54,7 +55,7 @@ rồi trong giao diện: **Datasets → Import local directory**, **New Experime
 - **Dataset**: tải ZIP hoặc import thư mục; nhận dạng thư mục theo lớp, ImageFolder, COCO
   JSON, YOLO; phát hiện ảnh hỏng và ảnh trùng; thống kê; phiên bản với chia
   train/val/test phân tầng theo seed; trình duyệt ảnh. Dữ liệu gốc không bao giờ bị sửa.
-- **Auto Labeling**: sinh khung bằng YOLO26, YOLO11, RT-DETR, Faster R-CNN, Grounding DINO,
+- **Auto Labeling**: sinh khung bằng YOLO26, YOLO11, YOLOv8, RT-DETR, Faster R-CNN, Grounding DINO,
   OWL-ViT / OWLv2 (mô tả bằng chữ) hoặc model tự huấn luyện; provider dạng plugin; chạy
   nền, dừng và chạy tiếp; nhiều model trên một dự án với ghi nhận đồng thuận; khung người
   đã xem không bao giờ bị model ghi đè.
@@ -79,7 +80,7 @@ rồi trong giao diện: **Datasets → Import local directory**, **New Experime
   cong huấn luyện (quy tắc kinh nghiệm, có nêu số liệu).
 - **CNN Learning Lab**: 20 bài tiếng Việt, 14 thí nghiệm tương tác (tích chập, pooling,
   backprop, optimizer, overfitting huấn luyện thật, IoU, lượng tử hoá…), câu hỏi, tiến độ.
-- **Registry và xuất**: mô hình theo phiên bản và stage; xuất `.pth`, TorchScript, ONNX
+- **Registry và xuất**: mô hình theo phiên bản và stage; xuất `.pth`, TorchScript, ONNX, RKNN
   (opset, batch động, tên đầu vào/ra) kèm metadata; kiểm tra bằng ONNX Runtime.
 
 ## Cấu trúc
@@ -88,7 +89,7 @@ rồi trong giao diện: **Datasets → Import local directory**, **New Experime
 CVPlatform/
 ├── training_engine/     Engine PyTorch dùng lại được (không phụ thuộc backend)
 │   ├── trainers/  models/  datasets/  losses/  optimizers/  metrics/
-│   ├── callbacks/  exporters/  inference.py  stats.py  registry.py  config.py  cli.py
+│   ├── callbacks/  exporters/  rockchip/  inference.py  stats.py  registry.py  config.py  cli.py
 ├── ai_providers/        Provider model gán nhãn (YOLO, RT-DETR, Faster R-CNN, Grounding DINO, OWL)
 ├── backend/app/         FastAPI: api/  services/  models/  schemas/  database/  core/
 ├── workers/             Tiến trình job, giám sát, Celery

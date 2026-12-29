@@ -37,7 +37,7 @@ Thanh bên trái có 9 mục:
 | Training Monitor | Job đang chạy và vừa xong; mở một job để xem đồ thị và log trực tiếp |
 | Experiments | Toàn bộ lịch sử; chọn nhiều thí nghiệm để so sánh |
 | Evaluation | Độ đo, ma trận nhầm lẫn, ROC, PR; thử suy luận trên một ảnh |
-| Model Registry | Mô hình đã đăng ký theo phiên bản; xuất `.pth` / TorchScript / ONNX |
+| Model Registry | Mô hình đã đăng ký theo phiên bản; xuất `.pth` / TorchScript / ONNX / RKNN |
 | Settings | Tình trạng dịch vụ, phiên bản phần mềm, cấu hình, dung lượng lưu trữ |
 
 Góc trên bên phải luôn hiện GPU (% tải, bộ nhớ), CPU, RAM và nút đổi giao diện sáng/tối.
@@ -331,7 +331,7 @@ Chọn mô hình → **Export**:
 
 | Tùy chọn | Ý nghĩa |
 |---|---|
-| Format | PyTorch checkpoint (`.pth`), TorchScript (`.torchscript.pt`), ONNX (`.onnx`) |
+| Format | PyTorch checkpoint (`.pth`), TorchScript (`.torchscript.pt`), ONNX (`.onnx`), RKNN (`.rknn`, chỉ detection: xem [Rockchip](trien-khai-rockchip.md)) |
 | Input size | Mặc định là kích thước lúc huấn luyện |
 | Batch size | Kích thước batch của đầu vào mẫu |
 | Opset version | Chỉ ONNX; mặc định 17 |

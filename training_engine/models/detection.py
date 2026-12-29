@@ -22,6 +22,9 @@ _MODELS = [
     ("yolo11n", "YOLO11-n", "YOLO11", "Smallest YOLO11."),
     ("yolo11s", "YOLO11-s", "YOLO11", "Small YOLO11."),
     ("yolo11m", "YOLO11-m", "YOLO11", "Medium YOLO11. Needs a small batch on a 6 GB GPU."),
+    ("yolov8n", "YOLOv8-n", "YOLOv8", "Smallest YOLOv8: plain convolutions, the one to train for a Rockchip NPU (RKNN export)."),
+    ("yolov8s", "YOLOv8-s", "YOLOv8", "Small YOLOv8, for the larger Rockchip NPUs (RK3566/RK3588)."),
+    ("yolov8m", "YOLOv8-m", "YOLOv8", "Medium YOLOv8. Needs a small batch on a 6 GB GPU."),
     ("rtdetr-l", "RT-DETR-L", "RT-DETR", "Transformer detector. Heavy: batch 2-4 at 640 px on a 6 GB GPU."),
 ]
 for _stem, _display, _family, _desc in _MODELS:

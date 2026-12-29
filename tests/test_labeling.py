@@ -84,7 +84,7 @@ def test_box_helpers():
 
 def test_provider_registry(raw_dataset):
     infos = {p.key: p for p in list_providers()}
-    assert {"yolo26", "yolo11", "rtdetr", "fasterrcnn", "grounding_dino", "owl", "trained", "fake"} <= set(infos)
+    assert {"yolo26", "yolo11", "yolov8", "rtdetr", "fasterrcnn", "grounding_dino", "owl", "trained", "fake"} <= set(infos)
     assert infos["grounding_dino"].vocabulary == "open" and infos["yolo26"].vocabulary == "fixed"
     assert all(p.license and p.weights_source for p in infos.values())   # licence is always stated
     assert infos["yolo26"].classes[0] == "person" and len(infos["yolo26"].classes) == 80 and infos["owl"].classes == []

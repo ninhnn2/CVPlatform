@@ -1,4 +1,4 @@
-"""Ultralytics models: YOLO11, YOLO26, RT-DETR, and checkpoints trained on this platform."""
+"""Ultralytics models: YOLOv8, YOLO11, YOLO26, RT-DETR, and checkpoints trained on this platform."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -54,6 +54,12 @@ class YOLO26Provider(_Ultralytics):
     info = ProviderInfo("yolo26", "YOLO26", "YOLO", "fixed", _AGPL, _SRC,
                         [{"id": f"yolo26{s}.pt", "label": f"YOLO26{s} ({n}, COCO 80 classes)"} for s, n in _SIZES],
                         ("ultralytics",), "NMS-free successor of YOLO11, trained on COCO.", COCO80)
+
+
+class YOLOv8Provider(_Ultralytics):
+    info = ProviderInfo("yolov8", "YOLOv8", "YOLO", "fixed", _AGPL, _SRC,
+                        [{"id": f"yolov8{s}.pt", "label": f"YOLOv8{s} ({n}, COCO 80 classes)"} for s, n in _SIZES],
+                        ("ultralytics",), "Predecessor of YOLO11, trained on COCO; what many edge devices run.", COCO80)
 
 
 class RTDETRProvider(_Ultralytics):

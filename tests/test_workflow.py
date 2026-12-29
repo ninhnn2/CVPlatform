@@ -61,7 +61,7 @@ def test_system_endpoints(client):
     assert res["ram_total_mb"] > 0 and res["cpu_count"] > 0 and 0 < res["disk_percent"] < 100
     assert "gpus" in client.get("/api/system/gpu").json()
     info = client.get("/api/system/info").json()
-    assert info["capabilities"] == {"trainable_tasks": ["classification", "detection"], "export_formats": ["onnx", "pth", "torchscript"]}
+    assert info["capabilities"] == {"trainable_tasks": ["classification", "detection"], "export_formats": ["onnx", "pth", "rknn", "torchscript"]}
 
 
 def test_model_zoo(client):
@@ -309,7 +309,7 @@ def test_experiment_comparison(client, completed_job, version_id):
 
 def test_dashboard_summary(client, completed_job):
     s = client.get("/api/system/summary").json()
-    assert s["datasets"] >= 1 and s["architectures"] == 18 and s["experiments"] >= 1
+    assert s["datasets"] >= 1 and s["architectures"] == 21 and s["experiments"] >= 1
     assert s["jobs"]["completed"] >= 1 and s["jobs"]["running"] == 0 and s["recent"]
 
 

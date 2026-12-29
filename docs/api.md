@@ -30,7 +30,7 @@ luyện sai trả về 422 với `{"detail": {"message": "...", "errors": ["..."
 | GET | `/api/registry/{model_id}` | Chi tiết + artifact |
 | PATCH | `/api/registry/{model_id}` | `{stage: none\|staging\|production\|archived}` |
 | DELETE | `/api/registry/{model_id}` | Xóa mô hình và artifact |
-| POST | `/api/models/{model_id}/export` | `{format, batch_size, image_size, dynamic_batch, opset, input_name, output_name, validate_output}` → 202, chạy nền |
+| POST | `/api/models/{model_id}/export` | `{format, batch_size, image_size, image_height, dynamic_batch, opset, input_name, output_name, validate_output}`, với `format: "rknn"` thêm `{target_platform, quantize, calibration_images}` → 202, chạy nền |
 | GET | `/api/models/{model_id}/artifacts` | Artifact của mô hình đã đăng ký |
 | GET | `/api/artifacts/{artifact_id}` | Trạng thái, metadata, kết quả kiểm tra |
 | GET | `/api/artifacts/{artifact_id}/download` | Tải file; `?metadata=true` tải file metadata |
@@ -167,7 +167,7 @@ của job huấn luyện.
 ## Detection trong cấu hình huấn luyện
 
 `task: "detection"` cần `monitor` là `val_map50_95` hoặc `val_map50`, `data.image_size` là
-bội số của 32, kiến trúc thuộc `yolo26n|s|m`, `yolo11n|s|m`, `rtdetr_l`, và dataset định
+bội số của 32, kiến trúc thuộc `yolo26n|s|m`, `yolo11n|s|m`, `yolov8n|s|m`, `rtdetr_l`, và dataset định
 dạng YOLO. Lịch sử mỗi epoch có `train_loss` và `val_loss` (tổng), các thành phần
 `train_box_loss`, `train_cls_loss`, …, `val_box_loss`, … (tên theo Ultralytics, khác nhau
 giữa các họ model), `val_map50`, `val_map50_95`, `val_precision`, `val_recall`, `val_f1`. `POST /api/evaluation/predict` nhận thêm

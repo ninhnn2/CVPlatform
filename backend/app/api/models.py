@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from training_engine import rockchip
 from training_engine.exporters import ExportOptions, export_formats
 from training_engine.registry import list_models
 from training_engine.trainers import supported_tasks
@@ -113,7 +114,7 @@ def architecture_stats(model_id: str, num_classes: int = Query(1000, ge=2, le=10
 @router.get("/registry")
 def list_registered(db: Session = Depends(get_db)):
     q = select(RegisteredModel).order_by(RegisteredModel.name, RegisteredModel.version.desc())
-    return {"export_formats": export_formats(), "models": [registered_out(m) for m in db.scalars(q)]}
+    return {"export_formats": export_formats(), "rknn": rockchip.info(), "models": [registered_out(m) for m in db.scalars(q)]}
 
 
 @router.get("/registry/{model_id}")
@@ -145,10 +146,15 @@ def delete_registered(model_id: uuid.UUID, db: Session = Depends(get_db)):
 
 @router.post("/models/{model_id}/export", status_code=202)
 def export_registered(model_id: uuid.UUID, body: ExportOptions, db: Session = Depends(get_db)):
-    """Queue an export of a registered model (pth / torchscript / onnx). Poll the artifact for the result."""
+    """Queue an export of a registered model (pth / torchscript / onnx / rknn). Poll the artifact for the result."""
     m = get_or_404(db, RegisteredModel, model_id, "registered model")
     if body.format not in export_formats():
         raise HTTPException(422, f"unknown format '{body.format}'; available: {export_formats()}")
+    if body.format == "rknn":
+        if reason := rockchip.unsupported_reason(m.model_metadata) or rockchip.info()["reason"]:
+            raise HTTPException(422, reason)
+        if body.target_platform not in rockchip.PLATFORMS:
+            raise HTTPException(422, f"unknown Rockchip platform '{body.target_platform}'; available: {list(rockchip.PLATFORMS)}")
     art = ModelArtifact(model_id=m.id, format=body.format, options=body.model_dump())
     db.add(art)
     db.commit()

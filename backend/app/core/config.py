@@ -1,6 +1,7 @@
 """Settings, read from the environment (see .env.example)."""
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -21,6 +22,7 @@ class Settings(BaseSettings):
     mlflow_tracking_uri: str = ""     # default: SQLite file inside storage_dir; "disabled" turns tracking off
     mlflow_experiment: str = "cnn-training-platform"
     mlflow_ui_url: str = ""
+    cnn_platform_rknn_python: str = ""   # Python that has rknn-toolkit2; empty = look in the conda environments
     import_roots: str = ""            # comma-separated directories datasets may be imported from
     max_upload_mb: int = Field(2048, ge=1)
     max_extracted_mb: int = Field(20480, ge=1)
@@ -54,4 +56,6 @@ def get_settings() -> Settings:
     s = Settings()
     s.storage_dir = s.storage_dir.expanduser().resolve()
     s.storage_dir.mkdir(parents=True, exist_ok=True)
+    if s.cnn_platform_rknn_python:   # the training engine and the workers read the environment, not .env
+        os.environ.setdefault("CNN_PLATFORM_RKNN_PYTHON", s.cnn_platform_rknn_python)
     return s

@@ -22,11 +22,16 @@ class ExportOptions(BaseModel):
     format: str = "onnx"
     batch_size: int = Field(1, ge=1, le=256)
     image_size: Optional[int] = Field(None, ge=16, le=2048, description="defaults to the training size")
+    image_height: Optional[int] = Field(None, ge=32, le=2048, description="detection only: a height other than image_size")
     dynamic_batch: bool = True
     opset: int = Field(17, ge=11, le=23)
     input_name: str = Field("input", pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
     output_name: str = Field("logits", pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
     validate_output: bool = True
+    # RKNN only
+    target_platform: str = Field("rv1106", pattern=r"^r[kv][0-9a-z]+$")
+    quantize: bool = True
+    calibration_images: int = Field(100, ge=1, le=2000)
 
 
 Exporter = Callable[[torch.nn.Module, torch.Tensor, Path, dict[str, Any], ExportOptions], dict[str, Any]]
@@ -77,6 +82,10 @@ def _export_onnx(model, example, path, metadata, opts) -> dict[str, Any]:
     return validate_onnx(path, model, example, opts.dynamic_batch)
 
 
+def _export_rknn(model, example, path, metadata, opts) -> dict[str, Any]:
+    raise ValueError("RKNN export is implemented for detection models only")   # those go through ..rockchip
+
+
 def validate_onnx(path: Path, model: torch.nn.Module, example: torch.Tensor, dynamic_batch: bool) -> dict[str, Any]:
     """Run the ONNX file in ONNX Runtime and compare with PyTorch on the same random input."""
     import onnxruntime as ort
@@ -101,11 +110,16 @@ def validate_onnx(path: Path, model: torch.nn.Module, example: torch.Tensor, dyn
 register_exporter("pth", ".pth", _export_pth)
 register_exporter("torchscript", ".torchscript.pt", _export_torchscript)
 register_exporter("onnx", ".onnx", _export_onnx)
+register_exporter("rknn", ".rknn", _export_rknn)
 
 
 def export_model(checkpoint_path: str | Path, output_dir: str | Path, options: ExportOptions,
-                 name: str = "model", extra_metadata: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+                 name: str = "model", extra_metadata: Optional[dict[str, Any]] = None,
+                 manifest_path: Optional[str | Path] = None) -> dict[str, Any]:
     """Export a training checkpoint. Returns path, metadata and the validation result.
+
+    ``manifest_path`` is the dataset version the model was trained on; RKNN takes its calibration
+    and test pictures from it.
 
     The metadata is embedded in the file and also written next to it as ``<file>.metadata.json``.
     """
@@ -114,10 +128,17 @@ def export_model(checkpoint_path: str | Path, output_dir: str | Path, options: E
     ext, fn = _EXPORTERS[options.format]
     ckpt = load_checkpoint(checkpoint_path)
     if ckpt.get("metadata", {}).get("task") == "detection":
+        if options.format == "rknn":
+            from ..rockchip import export_rknn
+            return export_rknn(checkpoint_path, Path(output_dir), name, manifest_path, options.target_platform,
+                               options.image_height, options.image_size, options.quantize, options.calibration_images,
+                               options.validate_output, extra_metadata=extra_metadata)
         from ..detection import export_detection
         return export_detection(checkpoint_path, Path(output_dir), options.format, name, options.image_size,
                                 options.batch_size, options.dynamic_batch, options.opset, options.validate_output,
-                                extra_metadata)
+                                extra_metadata, options.image_height)
+    if options.image_height not in (None, options.image_size):
+        raise ValueError("classification models take square pictures: leave image_height out")
     model = build_from_checkpoint(ckpt, torch.device("cpu"))
     metadata = {**ckpt["metadata"], **(extra_metadata or {})}
     size = options.image_size or metadata["input_size"][-1]

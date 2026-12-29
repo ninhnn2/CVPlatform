@@ -58,6 +58,7 @@ Dataset đã có nhãn (YOLO hoặc COCO) cũng tạo dự án được: nhãn c
 |---|---|---|---|
 | YOLO26 (n/s/m/l/x) | Lớp cố định (80 lớp COCO) | Lựa chọn đầu tiên cho người, xe, vật thông dụng | Nhanh; bản `n` chạy tốt trên GPU 6 GB |
 | YOLO11 (n/s/m/l/x) | Lớp cố định (COCO) | Ý kiến thứ hai bên cạnh YOLO26 | |
+| YOLOv8 (n/s/m/l/x) | Lớp cố định (COCO) | So với model đang chạy trên thiết bị nhúng | |
 | RT-DETR (L/X) | Lớp cố định (COCO) | Cần độ chính xác cao hơn, chấp nhận chậm hơn | Kiến trúc transformer |
 | Faster R-CNN | Lớp cố định (COCO) | Ý kiến thứ hai từ một họ model khác hẳn | Chậm hơn YOLO |
 | Grounding DINO | Từ vựng mở | Lớp không có trong COCO: mô tả bằng chữ, ví dụ `hard hat` | Khoảng 1 giây mỗi ảnh |
@@ -250,7 +251,7 @@ Trang **Training**, chọn Task = **Object detection**.
 | Mục | Ghi chú |
 |---|---|
 | Dataset | Phải ở định dạng YOLO. Dataset COCO: tạo dự án gán nhãn từ nó rồi xuất |
-| Architecture | YOLO26 n/s/m, YOLO11 n/s/m, RT-DETR-L. Trên GPU 6 GB dùng bản `n` hoặc `s` |
+| Architecture | YOLO26, YOLO11, YOLOv8 n/s/m, RT-DETR-L. Để chạy trên Rockchip chọn YOLOv8n. Trên GPU 6 GB dùng bản `n` hoặc `s` |
 | Image size | Bội số của 32; 640 là mặc định. Vật thể nhỏ cần 960 hoặc 1280 và batch nhỏ hơn |
 | Pretrained weights | Nên bật: khởi đầu từ trọng số COCO |
 | Best model by | `val mAP50-95` (mặc định) hoặc `val mAP50` |
@@ -485,7 +486,7 @@ giấy phép trên trang dataset trước khi dùng cho sản phẩm.
 
 | Thành phần | Giấy phép | Hệ quả |
 |---|---|---|
-| Ultralytics (YOLO11, YOLO26, RT-DETR; cả mã huấn luyện và trọng số COCO) | AGPL-3.0 | Dùng nội bộ và nghiên cứu được. Đưa vào sản phẩm đóng mã hoặc dịch vụ cho bên ngoài cần mua Enterprise License của Ultralytics, hoặc mở mã theo AGPL |
+| Ultralytics (YOLOv8, YOLO11, YOLO26, RT-DETR; cả mã huấn luyện và trọng số COCO) | AGPL-3.0 | Dùng nội bộ và nghiên cứu được. Đưa vào sản phẩm đóng mã hoặc dịch vụ cho bên ngoài cần mua Enterprise License của Ultralytics, hoặc mở mã theo AGPL |
 | Model detection huấn luyện ở đây | Trọng số là của bạn, nhưng được tạo và chạy bằng mã AGPL | Như trên khi triển khai bằng Ultralytics |
 | Faster R-CNN (torchvision) | BSD-3-Clause | Tự do; trọng số huấn luyện trên COCO |
 | Grounding DINO, OWL-ViT / OWLv2 | Apache-2.0 | Tự do |

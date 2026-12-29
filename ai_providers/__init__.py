@@ -11,7 +11,7 @@ from __future__ import annotations
 from .base import BaseDetectionProvider, Detection, ProviderError, ProviderInfo
 from .hf_provider import GroundingDINOProvider, OWLProvider
 from .torchvision_provider import FasterRCNNProvider
-from .ultralytics_provider import RTDETRProvider, TrainedProvider, YOLO11Provider, YOLO26Provider
+from .ultralytics_provider import RTDETRProvider, TrainedProvider, YOLO11Provider, YOLO26Provider, YOLOv8Provider
 
 _PROVIDERS: dict[str, type[BaseDetectionProvider]] = {}
 
@@ -20,8 +20,8 @@ def register_provider(cls: type[BaseDetectionProvider]) -> None:
     _PROVIDERS[cls.info.key] = cls
 
 
-for _cls in (YOLO26Provider, YOLO11Provider, RTDETRProvider, FasterRCNNProvider, GroundingDINOProvider, OWLProvider,
-             TrainedProvider):
+for _cls in (YOLO26Provider, YOLO11Provider, YOLOv8Provider, RTDETRProvider, FasterRCNNProvider, GroundingDINOProvider,
+             OWLProvider, TrainedProvider):
     register_provider(_cls)
 
 
