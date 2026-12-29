@@ -55,10 +55,14 @@ Model dừng trước bước giải mã khung: gộp toạ độ (0–640) và 
 
 1. Thu ảnh vào 640 × 384 giữ tỉ lệ, phần thừa tô xám 114, RGB uint8 NHWC. Không chia 255.
 2. Đọc sáu đầu ra `box0 cls0 box1 cls1 box2 cls2` (stride 8, 16, 32).
+   Trên RV1106 nên lấy dạng `RKNN_QUERY_NATIVE_NHWC_OUTPUT_ATTR`: dữ liệu nằm liền nhau
+   (`cao × rộng × kênh`), dù `size_with_stride` lớn hơn. Số đó chỉ là kích thước vùng đệm phải cấp
+   phát; dùng nó để tính bước nhảy thì model hai lớp đọc ra toàn khung sai.
 3. Với mỗi ô: bỏ qua nếu điểm lớp thấp hơn ngưỡng (so ngay trên số INT8 cho nhanh); còn lại lấy
    softmax trên 16 mức của mỗi cạnh, nhân stride, rồi NMS.
 
-Bản tham chiếu bằng Python: `decode()` trong `training_engine/rockchip/__init__.py`.
+Bản tham chiếu bằng Python: `decode()` trong `training_engine/rockchip/__init__.py`. Bản C chạy thật trên
+RV1106 (RGA thu ảnh, giải mã, NMS, bám theo vật): thư mục `driver/detect/` của repo MCCam.
 
 ## 5. Kiểm tra: trình mô phỏng không phải là board
 
@@ -72,5 +76,10 @@ xác, ổn rồi mới chạy đủ. Số đo trên RV1106G, đầu vào 640 × 
 
 | Model | Thời gian NPU | Người tìm được (ảnh công trường / COCO) |
 |---|---|---|
-| YOLOv8n COCO | 41 ms | 82 % / 64 % |
+| YOLOv8n COCO | 37–41 ms | 82 % / 64 % |
 | YOLO11n COCO | 83 ms | 20–30 % |
+| YOLOv8n người + khuôn mặt | 37 ms | 84 % / 66 % |
+
+Hai model COCO đo ở ngưỡng 30, model người + khuôn mặt ở ngưỡng 35. Model này huấn luyện 50 epoch trên
+24 565 ảnh (2 giờ 20 phút), mAP50 trên tập val là 0,896. Ở ngưỡng 45 dùng trên camera: người đúng
+93–95 % và tìm được 66–78 %, khuôn mặt đúng 97–98 % và tìm được 85 % (320 ảnh val, đo trên board).

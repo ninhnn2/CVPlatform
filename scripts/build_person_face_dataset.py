@@ -101,6 +101,8 @@ def coco(split: str, n_person: int, n_empty: int, exclude: set[str], rng: random
     with ThreadPoolExecutor(48) as pool:            # the server is far away: many at a time
         got = sum(im is not None for im in pool.map(lambda i: load(i["file_name"]), chosen))
     print(f"{split} coco: {got}/{len(chosen)} pictures here", flush=True)
+    if got < 0.95 * len(chosen):
+        raise SystemExit("too many COCO pictures could not be downloaded; run again with --resume when the network is back")
     return [(f"coco_{i['file_name']}", lambda n=i["file_name"]: load(n), 0, boxes.get(i["id"], [])) for i in chosen]
 
 
